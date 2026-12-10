@@ -1,0 +1,282 @@
+---
+title: "Data Analysis & Dashboard: Teen Screen Time and Sleep"
+author: "Tom Maclean-Fancey, Aryana Marandi, Aarav Ahuja"
+date: today
+format:
+  dashboard:
+    theme: cosmo
+    embed-resources: true
+    scrolling: true
+execute:
+  echo: true
+---
+# Introduction
+
+## Row {height=65%}
+
+::: {.card title="Project Overview"}
+Screen time becomes an integral part of people's daily routine as technology is used for educational, entertainment, and communication purposes. This aspect made our group interested in studying the relationship between the amount of screen time of the young people and their quantity of sleep. According to the [American Academy of Sleep Medicine](https://pmc.ncbi.nlm.nih.gov/articles/PMC4877308/), teenagers between the ages of 13 and 18 should be getting around 8 to 10 hours of sleep each night.
+
+For our project, we decided to use data from the [National Survey of Children's Health (NSCH)](https://www.census.gov/programs-surveys/nsch.html) and the [Youth Risk Behavior Survey (YRBS)](https://www.cdc.gov/yrbs/data/). We joined these datasets based on year, state, age, and sex, and narrowed our focus to teenagers between the ages of 14 and 17 in 2025. We thought it would be interesting to use both datasets because one collects responses from parents while the other collects responses from teenagers themselves.
+
+The reason why we chose this topic because it is related to our experience as college students. The majority of us spend many hours on screens daily, and sometimes we even lose track of time. Moreover, we are interested whether there is a visible connection between the mentioned aspects among the younger people and if the patterns differ depending on age and geographic location.
+
+Something important to consider when looking at our data is that the two surveys are not collecting responses from the same teenagers. Because of this, we can look at patterns across demographic groups, but we cannot necessarily make assumptions about individual teenagers. There are also a lot of other factors that can affect how much sleep someone gets, such as their mental health, school workload, or home environment. Even if we find a relationship between screen time and sleep, this does not necessarily mean that one is causing the other. Since the data involve minors, we only analyze demographic group summaries and avoid drawing conclusions about identifiable individuals.
+:::
+
+## Row {height=35%}
+
+::: {.card title="Research Questions"}
+The three main questions we wanted to explore throughout our project were:
+
+1. **Is there a relationship between the percentage of teenagers who spend four or more hours on screens daily and the percentage who get less than eight hours of sleep?**
+
+2. **How does the percentage of teenagers getting at least eight hours of sleep differ between parent-reported and student-reported data across states?**
+
+3. **Does the proportion of teenagers who spend four or more hours on screens daily vary with age?**
+:::
+
+::: {.card title="Screen Time and Sleep"}
+
+*Image source: [Neuroscience News](https://neurosciencenews.com/screen-time-insomnia-28537/)*
+
+![Screen time and sleep](screen_time.jpg){width=60%}
+
+:::
+
+# Data Context
+
+## Row
+
+::: {.card title="National Survey of Children’s Health (NSCH)"}
+The [National Survey of Children's Health](https://www.census.gov/programs-surveys/nsch.html) is conducted by the U.S. Census Bureau and funded by the Health Resources and Services Administration (HRSA).
+
+The NSCH collects information about the health and everyday lives of children between the ages of 0 and 17 across the United States. The survey is filled out by parents or guardians who answer questions about their child, including questions about how much time they spend on screens and how much sleep they get. Although we originally collected data from 2017 to 2025, we narrowed our analysis to the 14,166 teenagers between the ages of 14 and 17 included in the 2025 dataset. One thing we liked about this dataset was that it included children from many different states and demographic backgrounds. However, since parents are the ones filling out the survey, they might not always know exactly how much time their children spend on screens or how much sleep they actually get.
+
+The sleep question measures average sleep over the past week. Of the 14,166 adolescents, 265 lacked screen time responses and 197 lacked sleep responses.
+:::
+
+::: {.card title="Youth Risk Behavior Survey (YRBS)"}
+The [Youth Risk Behavior Survey](https://www.cdc.gov/yrbs/data/) was created by the Centers for Disease Control and Prevention (CDC) to collect information about health-related behaviors among high school students in the United States.
+
+Unlike the NSCH, the YRBS collects responses directly from students, which was one of the main reasons we wanted to use these two datasets together. Our original combined dataset included responses from multiple years, with 66,162 responses in 2025 before filtering. We were specifically interested in how much sleep teenagers between the ages of 14 and 17 reported getting on an average school night. While having teenagers report their own behaviors gives us a different perspective, there is still the possibility that students may not accurately remember or report how much sleep they get. Since the survey is conducted through schools, it also may not accurately represent teenagers who are not enrolled in school.
+
+Our downloaded files covered six of seven state-file groups. Sleep was missing for 16,522 of the 66,162 responses (25.0%), including all New Hampshire responses.
+:::
+
+## Row
+
+::: {.card title="Combining Our Datasets"}
+We joined group summaries by year, state, age and sex. The inner join produced 160 groups; removing groups with fewer than 20 valid responses for any of the three measurements left 145 groups across 20 states. Each row is a demographic group, not an individual. The percentages are unweighted survey summaries, so they should not be interpreted as national population estimates.
+:::
+
+::: {.card title="Data Documentation"}
+- [NSCH variable list](https://www2.census.gov/programs-surveys/nsch/technical-documentation/codebook/2025-NSCH-Topical-Variable-List.pdf)
+- [YRBS data guide](https://www.cdc.gov/yrbs/files/2025/2025-YRBS-Data-Users-Guide-Final.pdf)
+
+The joined data were exported from Deliverable 2 after cleaning. NSCH measures parent-reported sleep over the past week, whereas YRBS measures student-reported sleep on an average school night.
+:::
+
+## Row
+
+::: {.card title="Loading the Joined Dataset"}
+We load the cleaned data from our second deliverable so that all three questions use the same matched demographic groups. The libraries allow us to summarize, reshape and visualize the data interactively.
+
+```{r}
+#| label: setup
+library(dplyr)
+library(ggplot2)
+library(plotly)
+library(tidyr)
+clean_data <- read.csv("clean_data.csv")
+```
+
+```{r}
+nrow(clean_data)
+n_distinct(clean_data$state)
+```
+These counts help us check that the imported file contains the expected 145 groups and 20 states before we begin our analysis.
+:::
+
+# Question 1
+
+## Row {height=60%}
+
+::: {.card title="Screen Time and Insufficient Sleep"}
+We subtract the percentage getting at least eight hours of sleep from 100 to match our first research question. Each point represents a demographic group; color distinguishes ages.
+
+```{r}
+sleep_data <- clean_data |>
+  mutate(pct_under_8 = 100 - pct_8plus_sleep_yrbs)
+
+```
+
+We use a scatterplot because both percentages are numerical, and coloring the points by age lets us see whether age groups cluster differently.
+
+```{r}
+sleep_plot <- ggplot(sleep_data,
+  aes(x = pct_high_screen, y = pct_under_8,
+      color = factor(age))) +
+  geom_point() +
+  labs(x = "Teenagers with 4+ hours of screen time (%)",
+       y = "Teenagers getting less than 8 hours of sleep (%)",
+       color = "Age") +
+  theme_minimal()
+ggplotly(sleep_plot)
+```
+:::
+
+## Row {height=40%}
+
+::: {.card title="Correlation"}
+We calculate the correlation to quantify the direction and strength of the relationship rather than relying only on the scatterplot.
+
+```{r}
+screen_sleep_cor <- cor(sleep_data$pct_high_screen,
+                        sleep_data$pct_under_8)
+screen_sleep_cor
+```
+Correlation measures the strength and direction of a linear relationship on a scale from -1 to 1. It provides a numerical comparison that a visual inspection alone cannot give. The correlation is approximately `r round(screen_sleep_cor, 2)`. In Deliverable 2, the correlation with sufficient sleep was about -0.26; reversing the sleep measure changes the sign. The points are widely spread, suggesting that screen time alone does not explain the differences in sleep. It does not establish causation.
+:::
+
+# Question 2
+
+## Row {height=70%}
+
+::: {.card title="Parent-Reported vs Student-Reported Sleep"}
+We combine the retained groups within each state using the number of valid sleep responses in each group. This avoids treating a small group and a large group as equally influential when calculating the observed state-level percentage. We then reshape the data so the two surveys can appear side by side.
+
+```{r}
+state_sleep <- clean_data |>
+  group_by(state) |>
+  summarize(
+    parent_sleep = sum(pct_8plus_sleep_nsch * n_sleep_nsch) /
+      sum(n_sleep_nsch),
+    student_sleep = sum(pct_8plus_sleep_yrbs * n_sleep_yrbs) /
+      sum(n_sleep_yrbs)
+  ) |>
+  mutate(gap = parent_sleep - student_sleep) |>
+  arrange(desc(abs(gap)))
+
+```
+
+We use `pivot_longer()` because placing both sleep measures in one column allows us to compare the surveys using side-by-side bars. We rename the survey categories so readers can identify who reported the sleep measurements.
+
+```{r}
+state_long <- state_sleep |>
+  pivot_longer(cols = c(parent_sleep, student_sleep),
+               names_to = "survey", values_to = "sleep_pct") |>
+  mutate(survey = if_else(survey == "parent_sleep",
+                          "Parent (NSCH)", "Student (YRBS)"))
+
+```
+
+The grouped bar chart makes it easier to compare the two sleep percentages for each state.
+
+```{r}
+state_plot <- ggplot(state_long,
+  aes(x = state, y = sleep_pct, fill = survey)) +
+  geom_col(position = "dodge") +
+  labs(x = "State", y = "Teenagers getting 8+ hours of sleep (%)",
+       fill = "Survey") +
+  theme_minimal()
+ggplotly(state_plot)
+```
+:::
+
+## Row {height=30%}
+
+::: {.card title="Largest Observed Difference"}
+The largest absolute difference occurs in `r state_sleep$state[1]`, where the parent-reported percentage is `r round(state_sleep$parent_sleep[1], 1)`% and the student-reported percentage is `r round(state_sleep$student_sleep[1], 1)`%. The signed difference (parent minus student) is `r round(state_sleep$gap[1], 1)` percentage points. Differences may reflect survey wording, sampling and reporting perspectives rather than reporting accuracy alone. These are approximate observed percentages among retained groups, not survey-weighted state estimates. The two surveys also have different distributions of age and sex within each state, which may contribute to the observed differences.
+:::
+
+# Question 3
+
+## Row {height=70%}
+
+::: {.card title="High Screen Time by Age"}
+We summarize screen time by age using valid NSCH screen-time response counts so that the age-level percentages represent the retained responses rather than an equally weighted average of group percentages.
+
+```{r}
+age_screen <- clean_data |>
+  group_by(age) |>
+  summarize(screen_pct = sum(pct_high_screen * n_screen) /
+              sum(n_screen)) |>
+  arrange(desc(screen_pct))
+
+```
+
+We use a bar chart because there are only four distinct ages, making the differences easier to compare.
+
+```{r}
+age_plot <- ggplot(age_screen,
+  aes(x = factor(age), y = screen_pct)) +
+  geom_col(fill = "steelblue") +
+  labs(x = "Age (years)",
+       y = "Teenagers with 4+ hours of screen time (%)") +
+  theme_minimal()
+ggplotly(age_plot)
+```
+:::
+
+## Row {height=30%}
+
+::: {.card title="Differences Across Ages"}
+The highest observed percentage is among `r age_screen$age[1]`-year-olds (`r round(age_screen$screen_pct[1], 1)`%). The lowest is among `r age_screen$age[nrow(age_screen)]`-year-olds (`r round(age_screen$screen_pct[nrow(age_screen)], 1)`%). The difference between these ages is `r round(max(age_screen$screen_pct) - min(age_screen$screen_pct), 1)` percentage points. This comparison describes the retained NSCH responses and does not follow the same teenagers as they grow older.
+:::
+
+# Conclusion
+
+## Row
+
+::: {.card title="Three Main Takeaways"}
+Our first question showed a correlation of `r round(screen_sleep_cor, 2)` between high screen time use and insufficient sleep across demographic groups. This suggests that there is a relationship between screen use and sleep; however, the surveys did not measure the same teenagers' sleep, and other variables may have caused the correlation. Our second question showed that the largest observed difference between parent and student sleep reports occurred in `r state_sleep$state[1]`, with an absolute gap of `r round(abs(state_sleep$gap[1]), 1)` percentage points. Our third question showed that age `r age_screen$age[1]` had the highest observed proportion of high screen time, at `r round(age_screen$screen_pct[1], 1)`%.
+
+The overestimation of parents' sleep estimates may occur if they do not know the exact moment when their teenagers fall asleep; however, this cannot be confirmed due to the difference in the time periods considered. Missing values, a limited sample of only 20 states, and trimming of subpopulations may affect our estimates in any way. We cannot claim that our estimates are unbiased for all American teenagers.
+
+In the future, we would like to incorporate more states, use appropriate survey weights and explore differences by family income, race and ethnicity, and other relevant factors. A dataset measuring screen time and sleep in the same individuals would allow us to better investigate the relationship.
+:::
+
+::: {.card title="Coding Notes"}
+The analysis uses the class tools `mutate()`, `summarize()`, `arrange()`, `pivot_longer()`, `ggplot()` and `ggplotly()`. The correlation coefficient (`cor()`) is our novel summary statistic; its purpose and meaning are outlined on the first question page.
+
+We use `if_else()` to give the survey categories readable labels. An alternative is to rename the columns before reshaping. We previously used `if_else()` in Deliverable 2 to classify groups by screen time. The CSV exported file contains the cleaned joined data from that deliverable.
+
+Since the spec required us to include our code we took a look at the official [Quarto Execution Options documentation](https://quarto.org/docs/computations/execution-options.html) to understand how `execute: echo: true` makes our R code visible throughout the dashboard. 
+
+We also referred to the [Quarto Dashboard Layout documentation](https://quarto.org/docs/dashboards/layout.html) to understand how `scrolling: true` allows readers to scroll through the dashboard rather than having all the content compressed into a fixed space.
+:::
+
+# Group Information
+
+## Row
+
+::: {.card title="Group Overview"}
+Our group is interested in the relationship between screen time and sleep habits among teenagers. We are in lab section AE, and our TA is Hy Ngo.
+:::
+
+## Row
+
+::: {.card title="Aarav Ahuja"}
+Mechanical Engineering and Applied Mathematics, University of Washington; aahuja5@uw.edu
+
+Aarav noticed that when his screen time went up, his sleep and mental health suffered and he had a lot of brain fog, so he wanted to study the relationship between screen time and sleep.
+
+Aarav is interested in using data analysis and mathematical modeling to solve real-world problems, particularly in engineering and medicine.
+:::
+
+::: {.card title="Tom Maclean-Fancey"}
+Informatics, University of Washington; tmaclean@uw.edu
+
+Tom is interested in this topic because he believes that screens are a big part of daily life for students, and he wants to use data to see whether more screen time goes along with less sleep for teenagers.
+
+Tom is interested in software engineering and data analysis, particularly as they apply to fintech companies. He is studying informatics to strengthen his data analysis skills while building technical skills in tools like R, SQL, Java, and Python.
+:::
+
+::: {.card title="Aryana Marandi"}
+Mechanical Engineering, University of Washington; aryanam@uw.edu
+
+Aryana is interested in learning how to improve youth mental health and well-being, and wants to see whether variables like screen time can affect health.
+
+Aryana is interested in learning about data science and its broader applications in engineering, especially for improving healthcare and well-being.
+:::
